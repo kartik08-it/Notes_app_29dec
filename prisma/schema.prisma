@@ -1,0 +1,151 @@
+//////////////////////////////////////////////////
+// GENERATOR
+//////////////////////////////////////////////////
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+//////////////////////////////////////////////////
+// DATASOURCE (Prisma v7 – NO URL HERE)
+//////////////////////////////////////////////////
+
+datasource db {
+  provider = "mysql"
+}
+
+//////////////////////////////////////////////////
+// ENUMS
+//////////////////////////////////////////////////
+
+enum ShareAccessType {
+  read
+  write
+}
+
+//////////////////////////////////////////////////
+// MODELS
+//////////////////////////////////////////////////
+
+model User {
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  name          String   @db.VarChar(255)
+  email         String   @unique @db.VarChar(255)
+  passwordHash  String   @map("password_hash") @db.VarChar(255)
+  avatar        String?  @db.VarChar(10)
+  isActive      Boolean  @default(true) @map("is_active")
+  lastLogin     DateTime? @map("last_login")
+
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  notes         Note[]
+  tags          Tag[]
+  sharedNotes   SharedNote[] @relation("SharedByUser")
+
+  @@index([email], map: "idx_email")
+  @@index([createdAt], map: "idx_created_at")
+  @@map("users")
+}
+
+//////////////////////////////////////////////////
+
+model Note {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  userId      String   @map("user_id") @db.VarChar(36)
+  title       String   @db.LongText
+  content     String   @db.LongText
+  color       String   @default("#fef3c7") @db.VarChar(7)
+  isPinned    Boolean  @default(false) @map("is_pinned")
+  isArchived  Boolean  @default(false) @map("is_archived")
+  isTrashed   Boolean  @default(false) @map("is_trashed")
+  trashedAt   DateTime? @map("trashed_at")
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  noteTags   NoteTag[]
+  sharedNotes SharedNote[]
+
+  @@index([userId], map: "idx_user_id")
+  @@index([createdAt], map: "idx_created_at")
+  @@index([updatedAt], map: "idx_updated_at")
+  @@index([isPinned], map: "idx_is_pinned")
+  @@index([isArchived], map: "idx_is_archived")
+  @@index([isTrashed], map: "idx_is_trashed")
+  @@index([userId, isPinned, isTrashed], map: "idx_user_pinned")
+  @@index([userId, isArchived, isTrashed], map: "idx_user_archived")
+
+  @@map("notes")
+}
+
+//////////////////////////////////////////////////
+
+model Tag {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  userId      String   @map("user_id") @db.VarChar(36)
+  name        String   @db.VarChar(50)
+  color       String   @default("#f59e0b") @db.VarChar(7)
+  usageCount  Int      @default(0) @map("usage_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  noteTags   NoteTag[]
+
+  @@unique([userId, name], map: "unique_user_tag")
+  @@index([userId], map: "idx_user_id")
+  @@index([name], map: "idx_name")
+  @@index([usageCount], map: "idx_usage_count")
+
+  @@map("tags")
+}
+
+//////////////////////////////////////////////////
+
+model NoteTag {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  noteId    String   @map("note_id") @db.VarChar(36)
+  tagId     String   @map("tag_id") @db.VarChar(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  note      Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag       Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([noteId, tagId], map: "unique_note_tag")
+  @@index([noteId], map: "idx_note_id")
+  @@index([tagId], map: "idx_tag_id")
+
+  @@map("note_tags")
+}
+
+//////////////////////////////////////////////////
+
+model SharedNote {
+  id              String           @id @default(uuid()) @db.VarChar(36)
+  noteId          String           @map("note_id") @db.VarChar(36)
+  sharedByUserId  String           @map("shared_by_user_id") @db.VarChar(36)
+  shareToken      String           @unique @map("share_token") @db.VarChar(64)
+  accessType      ShareAccessType  @default(read) @map("access_type")
+  isActive        Boolean          @default(true) @map("is_active")
+  expiresAt       DateTime?        @map("expires_at")
+  accessedCount   Int              @default(0) @map("accessed_count")
+  lastAccessedAt  DateTime?        @map("last_accessed_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  // Relations
+  note           Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  sharedByUser   User @relation("SharedByUser", fields: [sharedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([noteId], map: "idx_note_id")
+  @@index([shareToken], map: "idx_share_token")
+  @@index([sharedByUserId], map: "idx_shared_by")
+  @@index([isActive], map: "idx_is_active")
+  @@index([expiresAt], map: "idx_expires_at")
+
+  @@map("shared_notes")
+}
